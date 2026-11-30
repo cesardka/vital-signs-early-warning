@@ -1,0 +1,279 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage[margin=2.0cm]{geometry}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  backgroundcolor=\color{gray!8},
+  frame=single,
+  rulecolor=\color{gray!35},
+  breaklines=true,
+  columns=fullflexible
+}
+
+\begin{document}
+
+\begin{center}
+  {\LARGE\bfseries Remote Vital Signs Early-Warning System}\\[4pt]
+  {\large A Monolithic Software Prototype with Simulated Wearable Data, Isolation Forest, and HL7 FHIR R4}\\[8pt]
+  {\normalsize César Hoffmann \quad|\quad Individual Project \quad|\quad November 30, 2026}\\[2pt]
+  {\small Applied Computing in Healthcare (2026/2) — Universidade do Vale do Rio dos Sinos (Unisinos)}
+\end{center}
+
+\vspace{2pt}
+\hrule
+\vspace{6pt}
+
+\textbf{Abstract.} Patients recovering at home after a respiratory infection can deteriorate between two clinical visits. Wearables can measure vital signs continuously, but raw numbers alone do not help a nurse or doctor act quickly. This report presents a working, monolithic software prototype built in Python. A wrist-wearable simulator sends four vital signs (heart rate, oxygen saturation, body temperature, and respiratory rate) via HTTP JSON every five seconds to a FastAPI server. Pydantic checks data types and physiological ranges, SQLite stores the readings and alerts, and pandas builds a six-reading rolling window. An Isolation Forest model runs together with simple safety rules, a signal-quality gate, and a two-reading persistence check to reduce false alarms. Every reading is also mapped to HL7 FHIR R4 \texttt{Observation} (with LOINC and UCUM codes) and \texttt{Device} JSON resources. Two complementary interfaces---a vertical live pipeline walkthrough page and a Streamlit + Plotly clinical dashboard---show the live data flow and alerts. In an evaluation on 1,050 unseen synthetic readings (five seeds, 15 clinical events), the proposed hybrid system detected 15/15 events in 10.0 seconds on average, reduced bad-signal false alerts from 50/50 to 0/50, and outperformed fixed rules alone (10/15 events). This is an academic prototype using synthetic data; it does not diagnose and requires human clinical review.
+
+\section{Introduction and Clinical Context}
+
+After hospital discharge for a respiratory infection (such as pneumonia or severe viral illness), patients often continue their recovery at home. Clinical deterioration can start with small changes in oxygen saturation (SpO\textsubscript{2}), heart rate, body temperature, and respiratory rate. When a patient only sees a clinician days later, early signs of trouble may be missed.
+
+Wearable devices make remote patient monitoring (RPM) possible at home, but continuous streams create two practical problems. First, a stream of numbers without context creates cognitive load for nurses and doctors. Second, home wearables produce motion artifacts, bad skin contact, and missing packets. If an alert system reacts to every noisy spike, it causes alarm fatigue.
+
+To address this within an individual project scope, I built a small, self-contained prototype for one simulated adult patient and four vital signs. The target primary user is a doctor or remote-monitoring nurse who reviews trends and alerts. The secondary user is the adult patient recovering at home. The prototype has clear boundaries: it is a \textbf{decision-support demo only}. It does not make diagnoses, does not prescribe treatment, and does not contact emergency services automatically.
+
+\section{System Architecture and Monolithic Design}
+
+The project follows a single monolithic repository (\texttt{vital-signs-early-warning}) written in Python 3.12 so it is easy to run, test, inspect, and package with Docker Compose. Figure~\ref{fig:arch} shows the complete data flow from the simulated wrist wearable to the clinician interfaces.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  node distance=0.85cm and 1.25cm,
+  box/.style={draw, rounded corners=4pt, align=center, font=\footnotesize, minimum height=1.25cm, text width=3.5cm, fill=blue!6},
+  uibox/.style={draw, rounded corners=4pt, align=center, font=\footnotesize, minimum height=1.15cm, text width=4.3cm, fill=teal!10},
+  arr/.style={-{Stealth}, thick}
+]
+  \node[box] (sim) {\textbf{1. Wrist Wearable}\\Simulator (\texttt{simulator.py})\\4 vitals + quality / 5s};
+  \node[box, right=of sim] (api) {\textbf{2. Ingestion API}\\FastAPI + Pydantic\\HTTP 201 / 422 check};
+  \node[box, right=of api] (db) {\textbf{3. Local Storage}\\SQLite (\texttt{vitals.db})\\Readings + Alerts};
+
+  \node[box, below=of db] (win) {\textbf{4. Rolling Window}\\pandas (6 readings = 30s)\\mean, std, delta, missing};
+  \node[box, left=of win] (ai) {\textbf{5. AI + Safety Rules}\\Isolation Forest + Limits\\Quality \& Persistence};
+  \node[box, left=of ai] (fhir) {\textbf{6. FHIR R4 Export}\\Observation + Device\\LOINC + UCUM JSON};
+
+  \node[uibox, below=0.95cm of fhir, xshift=1.4cm] (demo) {\textbf{7a. Vertical Live Demo}\\HTML/CSS/JS on \texttt{:8000 / :8008}\\Step-by-step live walkthrough};
+  \node[uibox, below=0.95cm of win, xshift=-1.4cm] (dash) {\textbf{7b. Clinical Dashboard}\\Streamlit + Plotly on \texttt{:8501}\\Trends, alerts, FHIR viewer};
+
+  \draw[arr] (sim) -- node[above=2pt, font=\scriptsize]{HTTP} (api);
+  \draw[arr] (api) -- (db);
+  \draw[arr] (db) -- (win);
+  \draw[arr] (win) -- (ai);
+  \draw[arr] (ai) -- (fhir);
+  \draw[arr] (ai.north east) -- node[above left=-1pt, font=\scriptsize]{alerts} (db.south west);
+  \draw[arr] (fhir.south) -- (demo.north);
+  \draw[arr] (db.east) -- ++(0.55,0) |- (dash.east);
+  \draw[arr] (fhir.south east) -- (dash.north west);
+\end{tikzpicture}
+\caption{End-to-end architecture of the monolithic Remote Vital Signs Early-Warning System.}
+\label{fig:arch}
+\end{figure}
+
+Table~\ref{tab:stack} maps each architectural layer to the exact module and technology implemented in the repository. Keeping one clear Python file per stage makes code maintenance simple and allows a direct top-to-bottom code walkthrough.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabularx}{\textwidth}{llX}
+\toprule
+\textbf{Layer} & \textbf{Module} & \textbf{Technology and Responsibility} \\
+\midrule
+IoT Simulator & \texttt{app/simulator.py} & Python; generates repeatable normal and clinical-event streams (library and CLI HTTP sender). \\
+API \& Schema & \texttt{app/main.py}, \texttt{app/schemas.py} & FastAPI and Pydantic; validates types, timestamps, physiological ranges (returns HTTP 422 on invalid input). \\
+Storage & \texttt{app/database.py} & SQLite (\texttt{data/vitals.db}); stores every accepted reading and alert as a local audit trail. \\
+Windowing & \texttt{app/processing.py} & pandas; calculates 17 rolling features over the last 6 good-quality readings (30 seconds). \\
+AI \& Rules & \texttt{app/model.py} & scikit-learn \texttt{IsolationForest} + explicit safety limits + signal-quality and persistence gates. \\
+Interoperability & \texttt{app/fhir.py} & Builds HL7 FHIR R4 \texttt{Observation} (LOINC/UCUM) and \texttt{Device} JSON resources. \\
+Live Demo UI & \texttt{app/static/demo.html} & Single-page vertical HTML walkthrough illustrating a wrist wearable sending waves to the API and flowing through every layer. \\
+Dashboard UI & \texttt{dashboard/streamlit\_app.py} & Streamlit and Plotly; clinical trend charts, anomaly score timeline, alert table, and FHIR Bundle download. \\
+Packaging & \texttt{Dockerfile}, \texttt{docker-compose.yml} & Runs FastAPI and Streamlit from one monolithic image sharing the SQLite volume. \\
+\bottomrule
+\end{tabularx}
+\caption{Implemented technology stack and repository modules.}
+\label{tab:stack}
+\end{table}
+
+\section{IoT and Wearable Data Pipeline}
+
+Because physical medical hardware is not required for this project, the IoT layer is implemented as a documented software simulator (\texttt{app/simulator.py}). It represents one wrist wearable (\texttt{wearable-wrist-01}) worn by a synthetic patient (\texttt{patient-sim-001}). Every five seconds, the simulator creates a JSON packet containing: \texttt{heart\_rate} (bpm), \texttt{spo2} (\%), \texttt{temperature} (\textdegree{}C), \texttt{respiratory\_rate} (rpm), \texttt{battery\_level} (\%), \texttt{signal\_quality} (0.0 to 1.0), ISO-8601 UTC \texttt{timestamp}, and a \texttt{scenario\_label} used only for offline model evaluation.
+
+Six repeatable scenarios were implemented to test normal operation, clinical deterioration, and common IoT failures:
+\begin{itemize}
+  \item \textbf{\texttt{normal}:} stable baseline (HR $\approx 73$ bpm, SpO\textsubscript{2} $\approx 97.6\%$, Temp $\approx 36.6^\circ$C, RR $\approx 15.2$ rpm, quality $0.90\text{--}0.99$).
+  \item \textbf{\texttt{low\_spo2\_tachycardia}:} respiratory deterioration where SpO\textsubscript{2} drops below 90\%, HR rises above 115 bpm, and RR rises above 24 rpm.
+  \item \textbf{\texttt{fever}:} temperature climbs to $38.5\text{--}39.0^\circ$C with mild heart-rate elevation ($\approx 105$ bpm).
+  \item \textbf{\texttt{subtle\_drift}:} simultaneous multivariate shift toward the edge of normal (HR $\approx 104$ bpm, SpO\textsubscript{2} $\approx 92.7\%$, Temp $\approx 37.75^\circ$C, RR $\approx 22.5$ rpm) without crossing individual hard limits.
+  \item \textbf{\texttt{bad\_signal}:} simulated loose strap or motion artifact with low signal quality ($0.28\text{--}0.55$) and extreme noisy spikes (SpO\textsubscript{2} $82\text{--}88\%$, HR $128\text{--}158$ bpm).
+  \item \textbf{\texttt{missing\_packets}:} one vital sign is dropped (\texttt{null}) per reading to test partial-packet resilience.
+\end{itemize}
+
+When a packet arrives at \texttt{POST /api/readings}, Pydantic enforces hard physiological bounds (for example, SpO\textsubscript{2} must be between 50\% and 100\%, and heart rate between 25 and 240 bpm). Impossible readings are rejected with HTTP 422 and never enter SQLite. Accepted readings are stored in SQLite, including low-quality packets so the audit trail shows sensor-contact issues.
+
+Next, \texttt{app/processing.py} builds a rolling window of the last $W = 6$ good-quality readings (30 seconds). Filtering out readings with \texttt{signal\_quality < 0.70} before window calculation was an important design fix: during testing, keeping noisy bad-signal spikes inside the rolling window caused false alarms immediately after the signal returned to normal. For each of the four vital signs, pandas computes four features: \texttt{latest}, \texttt{mean}, \texttt{std}, and \texttt{delta} (last value minus first value in the window). Adding the overall \texttt{missing\_rate} produces a 17-feature vector for the AI model.
+
+\section{AI Component Design and Quantitative Evaluation}
+
+\subsection{Hybrid Detection Logic}
+
+Pure threshold rules are easy to understand, but they only look at one vital sign at a time. On the other hand, pure unsupervised anomaly models can flag unusual windows without giving a clear clinical explanation. For this reason, the prototype combines \textbf{Isolation Forest} with \textbf{explicit safety rules} and two \textbf{noise-reduction gates}:
+
+\begin{enumerate}
+  \item \textbf{Isolation Forest (\texttt{scikit-learn}):} trained on 600 synthetic normal readings (seed 1001, \texttt{n\_estimators=150}, \texttt{contamination=0.01}), including both warm-up windows and full 6-reading windows. For each new window, the anomaly score is computed as $-\text{decision\_function}(x)$, where values above $0.0$ indicate an unusual pattern.
+  \item \textbf{Safety Rules:} explicit adult limits check whether SpO\textsubscript{2} $< 92\%$, HR $> 110$ or $< 45$ bpm, Temp $\ge 38.0^\circ$C or $< 35.5^\circ$C, or RR $> 24$ or $< 10$ rpm.
+  \item \textbf{Signal Quality Gate:} if \texttt{signal\_quality < 0.70}, the system suppresses alerts (status \texttt{suppressed}) and warns the user to check wearable fit.
+  \item \textbf{Persistence Gate:} an alert is only raised when at least \textbf{2 consecutive good-quality readings} (10 seconds) are flagged as abnormal by either the model or safety rules. A single abnormal packet produces a \texttt{watch} status instead of an immediate alarm.
+\end{enumerate}
+
+Every raised alert includes a plain-English reason (listing exact breached limits, the Isolation Forest score, and the confirmation count) and a severity level (\texttt{medium} or \texttt{high}).
+
+\subsection{Evaluation Setup and Results}
+
+To measure performance without data leakage, the evaluation script (\texttt{eval/evaluate\_model.py}) tested the trained detector on \textbf{5 unseen random seeds} (seeds 201--205). Each seed contains 210 readings (17.5 minutes at 5s intervals) following a mixed timeline of normal periods, three true clinical events (\texttt{low\_spo2\_tachycardia}, \texttt{fever}, \texttt{subtle\_drift}), and two noise episodes (\texttt{bad\_signal}, \texttt{missing\_packets}). Across all five seeds, this gives \textbf{1,050 readings} and \textbf{15 clinical events} (180 event readings and 870 non-event readings).
+
+Four configurations were compared: (1) Hybrid without quality/persistence gates, (2) Safety Rules Only (with gates), (3) Isolation Forest Only (with gates), and (4) the Proposed Hybrid system (Isolation Forest + Safety Rules + gates). Table~\ref{tab:eval} shows the quantitative results, and Figures~\ref{fig:timeline} and~\ref{fig:comp} illustrate the timeline and method comparison.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Method} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{FAR (\%)} & \textbf{Bad-Sig FP} & \textbf{Events} & \textbf{Latency} \\
+\midrule
+Hybrid (No Gates) & 0.528 & 1.000 & 0.691 & 18.51\% & 50 / 50 & 15 / 15 & 5.0 s \\
+Safety Rules Only & 1.000 & 0.578 & 0.732 & 0.00\% & 0 / 50 & 10 / 15 & 13.0 s \\
+Isolation Forest Only & 0.685 & 0.917 & 0.784 & 8.74\% & 0 / 50 & 15 / 15 & 10.0 s \\
+\textbf{Hybrid (Proposed)} & \textbf{0.685} & \textbf{0.917} & \textbf{0.784} & \textbf{8.74\%} & \textbf{0 / 50} & \textbf{15 / 15} & \textbf{10.0 s} \\
+\bottomrule
+\end{tabular}
+\caption{Evaluation on 5 unseen seeds (1,050 readings, 15 true clinical events). FAR is the false alert rate on all 870 non-event readings; Latency is the mean time from event start to first alert.}
+\label{tab:eval}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.96\textwidth]{fig_timeline.png}
+\caption{Sample patient timeline (seed 201) showing SpO\textsubscript{2}, heart rate, Isolation Forest anomaly score, and raised alerts (red dots). Bad-signal spikes are suppressed completely, while all three clinical events are detected.}
+\label{fig:timeline}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.96\textwidth]{fig_comparison.png}
+\caption{Comparison of reading-level detection metrics (left) and false alert rates (right) across all four configurations over 5 unseen seeds.}
+\label{fig:comp}
+\end{figure}
+
+\subsection{Discussion of Evaluation Findings}
+
+Four practical lessons stand out from the experiment:
+\begin{itemize}
+  \item \textbf{Quality gating stops sensor noise:} Removing gates caused 50/50 false alerts during bad-signal episodes (FAR 18.51\%). Adding the 0.70 signal-quality gate and filtering low-quality packets out of the rolling window dropped bad-signal false alerts to \textbf{0/50} and cut total FAR by more than half.
+  \item \textbf{AI catches multivariate drift that fixed rules miss:} Safety Rules Only achieved 1.000 precision, but missed \textbf{all 5/5 \texttt{subtle\_drift} events} (event recall 66.7\%, reading recall 0.578) and detected events slower (13.0 s vs.\ 10.0 s). Adding Isolation Forest raised event detection to \textbf{15/15 (100\%)} and reading recall to 0.917.
+  \item \textbf{Why keep safety rules alongside Isolation Forest?} Even though Isolation Forest and Hybrid had the same overall counts on these synthetic scenarios, safety rules add clear clinical interpretability (exact breached limits in the alert reason), deterministic severity grading (\texttt{high} when SpO\textsubscript{2} $< 90\%$ or multiple limits are breached), and a safety net if an extreme single-signal value occurs.
+  \item \textbf{Source of the 8.74\% false alert rate (rolling-window recovery lag):} Looking at Figure~\ref{fig:timeline} and \texttt{eval/results.json}, 75 out of the 76 false alerts in the Hybrid system happen during the 25 seconds immediately after a real event ends, because old abnormal readings remain inside the 6-reading rolling window while the patient returns to normal. Only 1/50 missing-packet readings caused a false alert, and \textbf{0.0\%} of steady normal readings triggered false alarms.
+\end{itemize}
+
+\section{Interoperability with HL7 FHIR R4}
+
+To avoid locking wearable measurements inside a proprietary database schema, \texttt{app/fhir.py} converts every accepted reading into standard \textbf{HL7 FHIR R4} JSON resources: one \texttt{Device} resource identifying \texttt{wearable-wrist-01} (including battery property and patient reference) and up to four \texttt{Observation} resources mapped with LOINC and UCUM codes (Table~\ref{tab:fhir}). Missing vital signs are omitted cleanly rather than exported with null values.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabularx}{\textwidth}{llXl}
+\toprule
+\textbf{Vital Sign} & \textbf{LOINC Code} & \textbf{LOINC Display} & \textbf{UCUM Unit} \\
+\midrule
+Heart rate & \texttt{8867-4} & Heart rate & \texttt{/min} \\
+Oxygen saturation & \texttt{59408-5} & Oxygen saturation in Arterial blood by Pulse oximetry & \texttt{\%} \\
+Body temperature & \texttt{8310-5} & Body temperature & \texttt{Cel} \\
+Respiratory rate & \texttt{9279-1} & Respiratory rate & \texttt{/min} \\
+\bottomrule
+\end{tabularx}
+\caption{LOINC and UCUM mappings used in generated HL7 FHIR R4 Observations.}
+\label{tab:fhir}
+\end{table}
+
+Listing~\ref{lst:fhir} shows a shortened excerpt of a live SpO\textsubscript{2} \texttt{Observation} returned by \texttt{GET /api/fhir/latest}. Both the vertical demo page and the Streamlit dashboard let the user inspect these resources and download a FHIR R4 \texttt{Bundle} JSON for any stored reading.
+
+\begin{lstlisting}[float=ht,caption={Excerpt of a generated HL7 FHIR R4 Observation JSON for SpO\textsubscript{2}.},label={lst:fhir}]
+{
+  "resourceType": "Observation",
+  "id": "obs-6-spo2",
+  "status": "final",
+  "category": [{"coding": [{"system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "vital-signs"}]}],
+  "code": {"coding": [{"system": "http://loinc.org", "code": "59408-5", "display": "Oxygen saturation in Arterial blood by Pulse oximetry"}]},
+  "subject": {"reference": "Patient/patient-sim-001"},
+  "device": {"reference": "Device/wearable-wrist-01"},
+  "effectiveDateTime": "2026-11-30T01:14:21.716110+00:00",
+  "valueQuantity": {"value": 90.0, "unit": "%", "system": "http://unitsofmeasure.org", "code": "%"},
+  "note": [{"text": "Signal quality: 0.99. Anomaly score: 0.171. Prototype for academic demonstration only..."}]
+}
+\end{lstlisting}
+
+\section{Interactive Interfaces, Privacy, Ethics, and Safety}
+
+\subsection{Vertical Pipeline Demo and Clinical Dashboard}
+
+To make the system easy to explain during a short presentation, the monolith serves two complementary web views over the same SQLite database:
+\begin{itemize}
+  \item \textbf{Vertical Live Pipeline Demo (\texttt{app/static/demo.html}):} served directly by FastAPI at \texttt{/}. It starts with an animated illustration of a wrist wearable sending radio waves to the API, then steps vertically through Pydantic validation (including a button to test HTTP 422 rejection), SQLite rows, pandas rolling features, Isolation Forest score + safety rules, and live FHIR R4 JSON tabs.
+  \item \textbf{Clinical Dashboard (\texttt{dashboard/streamlit\_app.py}):} built with Streamlit and Plotly. It displays live KPI cards, four vital-sign trend charts with red safety lines, the anomaly score timeline, the alert history table, and a FHIR R4 \texttt{Bundle} JSON download button.
+\end{itemize}
+
+\subsection{Privacy, Ethics, and Regulatory Considerations}
+
+Health data are sensitive personal data under Brazil's \textbf{LGPD} (Law 13.709/2018, Art.~5\textsuperscript{o}, II and Art.~11). This prototype follows key LGPD principles by design:
+\begin{itemize}
+  \item \textbf{Purpose limitation and necessity (data minimization):} no names, CPF, addresses, or real patient records are used. Only a synthetic ID (\texttt{patient-sim-001}), four vital signs, device metadata, and alert logs are stored locally, with a one-click reset to delete all data.
+  \item \textbf{Transparency and accountability:} every alert displays its exact triggers, Isolation Forest score, signal quality, and timestamp. Both UIs and every FHIR note carry an explicit disclaimer.
+  \item \textbf{Human-in-the-loop safety and regulation:} under ANVISA \textbf{RDC 657/2022} (Software as a Medical Device) and CFM Resolution \textbf{2.314/2022} (telemedicine), a real remote-monitoring product that guides clinical decisions requires formal clinical validation, risk management, regulatory clearance, and a defined clinical escalation protocol. This prototype does not claim clinical safety or close the clinical loop automatically; a human professional must always verify every alert.
+\end{itemize}
+
+\section{Verification, Limitations, and Future Work}
+
+Six automated tests in \texttt{tests/test\_pipeline.py} (\texttt{pytest -v}, 6/6 passing) verify the core system behaviors: normal baseline produces zero alerts, low SpO\textsubscript{2} + tachycardia triggers an alert only after 2 consecutive readings, bad signal quality is stored and suppressed without false alerts, missing packets compute \texttt{missing\_rate} safely, FHIR R4 \texttt{Observation}/\texttt{Device} JSON matches LOINC and UCUM codes, and FastAPI accepts valid packets (HTTP 201) while rejecting impossible values (HTTP 422).
+
+\textbf{Main limitations:}
+\begin{enumerate}
+  \item \textbf{Synthetic data only:} simulated Gaussian curves and step ramps are simpler than real human physiology, so the reported F1 and latency cannot be generalized to hospital patients.
+  \item \textbf{Single-patient baseline:} the Isolation Forest is trained on one fixed adult baseline rather than personalized per patient.
+  \item \textbf{Rolling-window recovery lag:} the 6-reading window keeps alerting for about 25 seconds after an event ends while old abnormal samples leave the window.
+  \item \textbf{Security and transport:} the local demo uses plain HTTP without TLS or authentication, and simulates IoT ingestion over HTTP instead of BLE/MQTT.
+\end{enumerate}
+
+\textbf{Future work:} (1) validate the pipeline on a public de-identified dataset (such as MIMIC vital signs or PPG-DaLiA), (2) add a recovery-aware window reset or shorter cooldown logic to reduce post-event tail alerts, (3) add MQTT ingestion, TLS encryption, and role-based authentication, and (4) push generated FHIR R4 resources directly to a HAPI FHIR R4 or Brazil RNDS sandbox server.
+
+\section*{References}
+\small
+\begin{enumerate}
+  \item HL7 International. \emph{HL7 FHIR Release 4 — Observation and Device Resources}. \url{https://hl7.org/fhir/R4/}.
+  \item Regenstrief Institute. \emph{LOINC Vital Signs Codes (8867-4, 59408-5, 8310-5, 9279-1)}. \url{https://loinc.org/}.
+  \item Unified Code for Units of Measure (UCUM). \url{https://ucum.org/}.
+  \item F.~T.~Liu, K.~M.~Ting, and Z.-H.~Zhou. ``Isolation Forest.'' \emph{Proceedings of the IEEE International Conference on Data Mining (ICDM)}, 2008, pp.~413--422.
+  \item Brasil. \emph{Lei n\textsuperscript{o} 13.709/2018 — Lei Geral de Proteção de Dados Pessoais (LGPD)}.
+  \item ANVISA. \emph{Resolução RDC n\textsuperscript{o} 657/2022 — Software como Dispositivo Médico (SaMD)}.
+  \item Conselho Federal de Medicina (CFM). \emph{Resolução CFM n\textsuperscript{o} 2.314/2022 — Telemedicina}.
+  \item C.~A.~da Costa. \emph{Applied Computing in Healthcare — Course Lectures (FHIR, IoT/Wearables, RPM, AI Validation, Privacy and Ethics)}. Unisinos, 2026/2.
+\end{enumerate}
+
+\end{document}
