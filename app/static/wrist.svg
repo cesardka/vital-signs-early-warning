@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="380" viewBox="0 0 420 190">
+  <title>Study of a hand and wrist with a pulse monitor</title>
+  <defs>
+    <linearGradient id="skin" x1=".28" x2=".66" y1="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#855341"/><stop offset=".16" stop-color="#c79370"/><stop offset=".38" stop-color="#e7b794"/>
+      <stop offset=".58" stop-color="#deb092"/><stop offset=".82" stop-color="#c49175"/><stop offset="1" stop-color="#98694f"/>
+    </linearGradient>
+    <linearGradient id="strap">
+      <stop stop-color="#202d30"/><stop offset=".12" stop-color="#576563"/><stop offset=".45" stop-color="#41504d"/>
+      <stop offset=".9" stop-color="#273430"/><stop offset="1" stop-color="#131d1b"/>
+    </linearGradient>
+    <linearGradient id="steel" x2=".86" y2="1">
+      <stop stop-color="#44585e"/><stop offset=".16" stop-color="#ebf2ee"/><stop offset=".37" stop-color="#8d9a99"/>
+      <stop offset=".67" stop-color="#42504f"/><stop offset=".9" stop-color="#a0aba6"/><stop offset="1" stop-color="#3f4c48"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".8" y2="1"><stop stop-color="#334a4d"/><stop offset=".42" stop-color="#14272a"/><stop offset="1" stop-color="#061315"/></linearGradient>
+    <pattern id="weave" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 0l3 3m-1-4 2 2" stroke="#ced6cd" opacity=".25" stroke-width=".8"/></pattern>
+    <filter id="shadow" x="-25%" y="-30%" width="155%" height="180%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-opacity=".28"/></filter>
+  </defs>
+  <g transform="rotate(-9 132 125)" filter="url(#shadow)">
+    <!-- Back of a relaxed left hand, with the thumb below and fingers in profile. -->
+    <path fill="url(#skin)" stroke="#a1735d" stroke-width=".65" d="M-18 81
+      C36 89 79 103 116 102 Q134 104 149 98 Q160 94 168 97
+      C180 94 198 83 216 82 L261 78 Q269 78 271 82 Q272 86 265 88
+      L231 95 L280 88 Q289 87 291 92 Q292 97 284 99 L238 107
+      L290 103 Q299 102 300 108 Q301 113 293 115 L242 121
+      L283 120 Q292 119 293 125 Q294 130 285 132 L237 138
+      Q221 139 211 144 Q205 148 197 159 L185 173 Q180 179 175 177 Q170 175 173 168
+      L181 149 Q184 142 176 142 Q161 141 148 149 Q132 155 113 154
+      C74 154 27 162 -18 171Z"/>
+    <g fill="none" stroke="#9c7059" stroke-linecap="round">
+      <path d="M154 113q18-4 40-14m-35 23q27-10 45-12m-45 21q25-5 42-5m-8 24q8-12 14-14" opacity=".28" stroke-width="1.3"/>
+      <path d="M245 81q2 3 1 7m19 3q2 3 1 7m6 7q2 4 1 8m-9 8q2 4 1 7m-82 30 5 4m-31-60q4 5 4 10" opacity=".43" stroke-width=".7"/>
+    </g>
+    <g fill="#e8bdaa" stroke="#ba8974" stroke-width=".6">
+      <path d="M260 80q9-3 10 2t-10 5q-2-3 0-7Z"/><path d="M280 91q9-3 10 2t-10 5q-2-3 0-7Z"/>
+      <path d="M289 105q9-2 10 3t-10 5q-2-4 0-8Z"/><path d="M281 122q9-2 11 2t-10 6q-2-3-1-8Z"/>
+      <path d="M176 166q4-3 6 1l-4 8q-6 3-4-3Z"/>
+    </g>
+    <path id="band" d="M113 100q17-3 33-1l1 52q-18 8-35 4Z" fill="url(#strap)"/>
+    <use href="#band" fill="url(#weave)" style="fill:url(#weave)" opacity=".3"/>
+    <g filter="url(#shadow)">
+      <rect x="106" y="103" width="48" height="46" rx="12" fill="url(#steel)"/>
+      <rect x="108" y="105" width="44" height="42" rx="10" fill="#182326"/>
+      <rect x="110" y="107" width="40" height="38" rx="9" fill="url(#glass)"/>
+      <rect x="153" y="117" width="3" height="10" rx="1.5" fill="url(#steel)"/>
+      <path d="M115 125h6l2-4 3 9 3-16 4 12 3-4 2 3h7" fill="none" stroke="#7df4c4" stroke-width="1.4" stroke-linejoin="round"/>
+    </g>
+  </g>
+</svg>

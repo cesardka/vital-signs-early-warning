@@ -1,0 +1,1180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%230f766e'/><polyline points='6,17 12,17 14,10 18,22 20,14 22,17 26,17' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/></svg>" />
+  <title>Remote Vital Signs Early-Warning System — Live Pipeline Demo</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --ink: #0f172a;
+      --muted: #475569;
+      --border: #dbe3ee;
+      --primary: #0f766e;
+      --primary-soft: #ccfbf1;
+      --accent: #0284c7;
+      --accent-soft: #e0f2fe;
+      --ok: #15803d;
+      --ok-soft: #dcfce7;
+      --warn: #b45309;
+      --warn-soft: #fef3c7;
+      --danger: #b91c1c;
+      --danger-soft: #fee2e2;
+      --code-bg: #0f172a;
+      --code-fg: #e2e8f0;
+      --radius: 14px;
+      --shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+    }
+
+    /* Scroll progress indicator (modern CSS scroll-timeline + JS fallback) */
+    #scroll-progress {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 4px;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+      transform-origin: 0 50%;
+      transform: scaleX(0);
+      z-index: 1000;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      @supports (animation-timeline: scroll()) {
+        @keyframes grow-progress {
+          from { transform: scaleX(0); }
+          to { transform: scaleX(1); }
+        }
+        #scroll-progress {
+          animation: grow-progress auto linear;
+          animation-timeline: scroll();
+        }
+      }
+    }
+
+    /* Sticky presenter toolbar */
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+    }
+
+    .toolbar-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 999px;
+      background: var(--primary);
+      box-shadow: 0 0 0 4px var(--primary-soft);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .brand span {
+      font-size: 12px;
+      color: var(--muted);
+      display: block;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    button, .btn-link {
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:hover, .btn-link:hover {
+      background: var(--surface-alt);
+      border-color: #94a3b8;
+    }
+
+    button:active { transform: translateY(1px); }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .btn-primary:hover { background: #115e59; border-color: #115e59; }
+
+    .btn-accent {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .btn-accent:hover { background: #0369a1; border-color: #0369a1; }
+
+    .btn-danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: #fecaca;
+    }
+    .btn-danger:hover { background: #fecaca; }
+
+    .btn-active {
+      background: #0f172a;
+      color: #fff;
+      border-color: #0f172a;
+    }
+
+    select {
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+    }
+
+    /* Main vertical container */
+    main {
+      max-width: 960px;
+      margin: 22px auto 60px;
+      padding: 0 18px;
+    }
+
+    .disclaimer-bar {
+      background: var(--warn-soft);
+      border: 1px solid #fde68a;
+      color: #78350f;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .step-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px 22px;
+      position: relative;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .step-card.pulse-flash {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.16);
+    }
+
+    .step-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .step-title-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .step-num {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--primary);
+      color: #fff;
+      font-weight: 700;
+      font-size: 15px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .step-header h2 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    .step-header p {
+      margin: 2px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .code-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: #334155;
+      padding: 4px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    /* Vertical connector between stages */
+    .connector {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 6px 0;
+      position: relative;
+    }
+
+    .connector-line {
+      width: 3px;
+      height: 46px;
+      background: linear-gradient(180deg, #94a3b8, var(--accent));
+      border-radius: 2px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .connector-packet {
+      position: absolute;
+      left: -3px;
+      top: -10px;
+      width: 9px;
+      height: 14px;
+      border-radius: 999px;
+      background: var(--accent);
+      opacity: 0;
+    }
+
+    .connector.active .connector-packet {
+      animation: drop-packet 0.7s ease-in-out;
+    }
+
+    @keyframes drop-packet {
+      0% { transform: translateY(0); opacity: 0; }
+      20% { opacity: 1; }
+      85% { opacity: 1; }
+      100% { transform: translateY(52px); opacity: 0; }
+    }
+
+    .connector-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--bg);
+      padding: 2px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      margin-top: -2px;
+    }
+
+    /* Stage 1: Wrist Wearable + Radio Waves Illustration */
+    .wearable-stage {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 20px;
+      align-items: center;
+    }
+
+    @media (max-width: 760px) {
+      .wearable-stage { grid-template-columns: 1fr; }
+    }
+
+    .wrist-canvas {
+      background: linear-gradient(135deg, #f0fdfa 0%, #e0f2fe 100%);
+      border: 1px solid #bae6fd;
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .wrist-svg {
+      width: 100%;
+      max-width: 380px;
+      height: auto;
+      display: block;
+    }
+
+    .wave-arc {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 3;
+      stroke-linecap: round;
+      opacity: 0.25;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    .transmitting .wave-1 { animation: wave-pulse 0.9s ease-out 0s; }
+    .transmitting .wave-2 { animation: wave-pulse 0.9s ease-out 0.14s; }
+    .transmitting .wave-3 { animation: wave-pulse 0.9s ease-out 0.28s; }
+
+    @keyframes wave-pulse {
+      0% { opacity: 0.2; transform: scale(0.92); }
+      40% { opacity: 1; transform: scale(1.06); }
+      100% { opacity: 0.25; transform: scale(1.12); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .connector.active .connector-packet,
+      .transmitting .wave-1,
+      .transmitting .wave-2,
+      .transmitting .wave-3 {
+        animation: none;
+      }
+    }
+
+    .vitals-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .vital-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .vital-box.alert-val {
+      background: var(--danger-soft);
+      border-color: #fca5a5;
+    }
+
+    .vital-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .vital-value {
+      font-size: 24px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .vital-unit {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .meta-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+    }
+
+    .pill-ok { background: var(--ok-soft); color: var(--ok); border-color: #bbf7d0; }
+    .pill-warn { background: var(--warn-soft); color: var(--warn); border-color: #fde68a; }
+    .pill-danger { background: var(--danger-soft); color: var(--danger); border-color: #fecaca; }
+    .pill-info { background: var(--accent-soft); color: #0369a1; border-color: #bae6fd; }
+
+    /* Code & JSON blocks */
+    pre.json-box {
+      background: var(--code-bg);
+      color: var(--code-fg);
+      padding: 12px 14px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-size: 12px;
+      line-height: 1.45;
+      margin: 10px 0 0;
+      max-height: 290px;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 720px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 7px 9px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--muted);
+      background: var(--surface-alt);
+    }
+
+    /* Score bar */
+    .score-meter {
+      margin-top: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      height: 12px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .score-fill {
+      height: 100%;
+      width: 10%;
+      background: var(--ok);
+      transition: width 0.3s ease, background 0.3s ease;
+    }
+
+    .decision-banner {
+      margin-top: 14px;
+      padding: 14px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+    }
+
+    .decision-banner.normal { background: var(--ok-soft); border-color: #86efac; color: #14532d; }
+    .decision-banner.watch { background: var(--warn-soft); border-color: #fcd34d; color: #78350f; }
+    .decision-banner.suppressed { background: #f1f5f9; border-color: #cbd5e1; color: #334155; }
+    .decision-banner.medium, .decision-banner.high { background: var(--danger-soft); border-color: #f87171; color: #7f1d1d; }
+
+    /* FHIR Tabs */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .tab-btn {
+      font-size: 12px;
+      padding: 5px 10px;
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .scenario-quick {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    .note-inline {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    .step-card { scroll-margin-top: 8rem; }
+    .vital-value, td { font-variant-numeric: tabular-nums; }
+    :focus-visible { outline: 3px solid #0077a8; outline-offset: 3px; }
+    @media (max-width: 760px) {
+      .toolbar { position: static; }
+      .step-card { min-width: 0; overflow-x: auto; }
+      .code-tag { white-space: normal; overflow-wrap: anywhere; }
+    }
+  </style>
+</head>
+<body>
+  <div id="scroll-progress" aria-hidden="true"></div>
+
+  <header class="toolbar">
+    <div class="toolbar-inner">
+      <div class="brand">
+        <div class="brand-dot" aria-hidden="true"></div>
+        <div>
+          <h1>Remote Vital Signs Early-Warning System</h1>
+          <span>Vertical Live Pipeline Demo — Monolith Walkthrough</span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <select id="scenario-select" aria-label="Wearable scenario">
+          <option value="normal">Scenario: Normal baseline</option>
+          <option value="low_spo2_tachycardia">Scenario: Low SpO2 + Fast HR</option>
+          <option value="fever">Scenario: Fever</option>
+          <option value="subtle_drift">Scenario: Subtle drift (AI catch)</option>
+          <option value="bad_signal">Scenario: Bad signal quality</option>
+          <option value="missing_packets">Scenario: Missing packets</option>
+        </select>
+        <button id="btn-send" class="btn-primary">Send 1 Reading</button>
+        <button id="btn-stream">Start Auto-Stream</button>
+        <button id="btn-invalid" title="Send impossible vital sign to test Pydantic HTTP 422">Test Invalid (422)</button>
+        <button id="btn-reset" class="btn-danger">Reset DB</button>
+        <a class="btn-link btn-accent" href="http://localhost:8501" target="_blank" rel="noopener">Streamlit Dashboard ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="disclaimer-bar">
+      <span><strong>Academic prototype notice:</strong> Uses synthetic patient data only. No diagnosis, no treatment decision. Every alert requires human review.</span>
+      <span id="live-status" role="status" class="pill pill-info">Ready — click "Send 1 Reading"</span>
+    </div>
+
+    <!-- STEP 1: WEARABLE SIMULATOR -->
+    <section class="step-card" id="step-1">
+      <div class="step-header">
+        <div class="step-title-group">
+          <div class="step-num">1</div>
+          <div>
+            <h2>Wrist Wearable Simulator (IoT Source)</h2>
+            <p>A Python simulator acts as a wrist wearable on a patient recovering at home and sends 4 vital signs via HTTP JSON.</p>
+          </div>
+        </div>
+        <span class="code-tag">app/simulator.py → WearableSimulator</span>
+      </div>
+
+      <div class="wearable-stage">
+        <div class="wrist-canvas" id="wrist-canvas">
+          <!-- Custom SVG: Human forearm + wrist wearable + animated radio waves -> API -->
+          <svg class="wrist-svg" viewBox="0 0 420 190" role="img" aria-label="Wrist wearable sending wireless signal waves to the ingestion API">
+            <image href="/static/wrist.webp" width="420" height="190" />
+            <!-- Live watch readout -->
+            <text id="svg-hr" x="130" y="140" transform="rotate(-9 132 125)" text-anchor="middle" fill="#ccfbf1" font-size="7" font-family="monospace">HR --</text>
+
+            <!-- Radio signal waves radiating from wrist wearable to API antenna -->
+            <path class="wave-arc wave-1" d="M 176 94 Q 194 74 214 94" />
+            <path class="wave-arc wave-2" d="M 186 80 Q 214 52 244 80" />
+            <path class="wave-arc wave-3" d="M 196 66 Q 234 30 274 66" />
+
+            <!-- Dashed packet trajectory into API box -->
+            <line x1="242" y1="74" x2="286" y2="74" stroke="#0284c7" stroke-width="2.2" stroke-dasharray="5 5" />
+            <polygon points="286,69 296,74 286,79" fill="#0284c7" />
+
+            <!-- API Ingestion target node -->
+            <rect x="298" y="42" width="116" height="66" rx="12" fill="#0f172a" stroke="#0284c7" stroke-width="2" />
+            <text x="356" y="66" text-anchor="middle" fill="#38bdf8" font-size="11" font-weight="700" font-family="monospace">FastAPI</text>
+            <text x="356" y="82" text-anchor="middle" fill="#e2e8f0" font-size="8.5" font-family="monospace">Simulator / API</text>
+            <text id="svg-status" x="356" y="97" text-anchor="middle" fill="#4ade80" font-size="9" font-family="monospace">IDLE</text>
+
+            <!-- Caption -->
+            <text x="260" y="185" text-anchor="middle" fill="#475569" font-size="9">
+              Patient wrist sensor (wearable-wrist-01) → HTTP JSON every 5s
+            </text>
+          </svg>
+
+          <div class="scenario-quick">
+            <button data-scenario="normal">Normal</button>
+            <button data-scenario="low_spo2_tachycardia">Low SpO2 + HR</button>
+            <button data-scenario="fever">Fever</button>
+            <button data-scenario="bad_signal">Bad Signal</button>
+            <button data-scenario="missing_packets">Missing Data</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="vitals-grid">
+            <div class="vital-box" id="box-hr">
+              <div class="vital-label">Heart Rate (LOINC 8867-4)</div>
+              <div class="vital-value"><span id="val-hr">--</span> <span class="vital-unit">bpm</span></div>
+            </div>
+            <div class="vital-box" id="box-spo2">
+              <div class="vital-label">SpO2 (LOINC 59408-5)</div>
+              <div class="vital-value"><span id="val-spo2">--</span> <span class="vital-unit">%</span></div>
+            </div>
+            <div class="vital-box" id="box-temp">
+              <div class="vital-label">Temperature (LOINC 8310-5)</div>
+              <div class="vital-value"><span id="val-temp">--</span> <span class="vital-unit">°C</span></div>
+            </div>
+            <div class="vital-box" id="box-rr">
+              <div class="vital-label">Resp. Rate (LOINC 9279-1)</div>
+              <div class="vital-value"><span id="val-rr">--</span> <span class="vital-unit">rpm</span></div>
+            </div>
+          </div>
+
+          <div class="meta-row">
+            <span class="pill" id="meta-device">Device: wearable-wrist-01</span>
+            <span class="pill" id="meta-battery">Battery: --%</span>
+            <span class="pill" id="meta-quality">Signal Quality: --</span>
+            <span class="pill pill-info" id="meta-scenario">Scenario: normal</span>
+          </div>
+          <p class="note-inline">
+            Tip for live demo: click <strong>Low SpO2 + HR</strong> twice in a row to watch the persistence rule confirm the alert on the 2nd reading.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <div class="connector" id="conn-1">
+      <div class="connector-line"><div class="connector-packet"></div></div>
+      <div class="connector-label">HTTP POST JSON payload → FastAPI</div>
+    </div>
+
+    <!-- STEP 2: FASTAPI + PYDANTIC -->
+    <section class="step-card" id="step-2">
+      <div class="step-header">
+        <div class="step-title-group">
+          <div class="step-num">2</div>
+          <div>
+            <h2>Ingestion &amp; Schema Validation (FastAPI + Pydantic)</h2>
+            <p>Validates data types, timestamp, device ID, physiological ranges, and checks if signal quality meets the 0.70 threshold.</p>
+          </div>
+        </div>
+        <span class="code-tag">app/main.py + app/schemas.py</span>
+      </div>
+
+      <div class="meta-row">
+        <span class="pill pill-info" id="http-badge">HTTP: waiting</span>
+        <span class="pill" id="val-schema-badge">Pydantic schema: --</span>
+        <span class="pill" id="val-quality-badge">Quality gate (&gt;= 0.70): --</span>
+      </div>
+
+      <pre class="json-box" id="raw-json">{ "status": "Waiting for first wearable packet..." }</pre>
+    </section>
+
+    <div class="connector" id="conn-2">
+      <div class="connector-line"><div class="connector-packet"></div></div>
+      <div class="connector-label">Validated record → SQLite INSERT</div>
+    </div>
+
+    <!-- STEP 3: SQLITE STORAGE -->
+    <section class="step-card" id="step-3">
+      <div class="step-header">
+        <div class="step-title-group">
+          <div class="step-num">3</div>
+          <div>
+            <h2>Local Storage &amp; Audit Trail (SQLite)</h2>
+            <p>Saves every accepted reading and every alert locally in SQLite so clinicians and the dashboard share the same source of truth.</p>
+          </div>
+        </div>
+        <span class="code-tag">app/database.py → data/vitals.db</span>
+      </div>
+
+      <div class="meta-row">
+        <span class="pill pill-info" id="db-readings-count">Stored readings: 0</span>
+        <span class="pill pill-danger" id="db-alerts-count">Stored alerts: 0</span>
+        <span class="pill" id="db-path-pill">DB: data/vitals.db</span>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Time (UTC)</th>
+            <th>HR</th>
+            <th>SpO2</th>
+            <th>Temp</th>
+            <th>RR</th>
+            <th>Quality</th>
+            <th>Score</th>
+            <th>Scenario</th>
+          </tr>
+        </thead>
+        <tbody id="sqlite-rows">
+          <tr><td colspan="9" style="color:#64748b;">No rows stored yet.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <div class="connector" id="conn-3">
+      <div class="connector-line"><div class="connector-packet"></div></div>
+      <div class="connector-label">Last 6 readings → pandas DataFrame</div>
+    </div>
+
+    <!-- STEP 4: ROLLING WINDOW -->
+    <section class="step-card" id="step-4">
+      <div class="step-header">
+        <div class="step-title-group">
+          <div class="step-num">4</div>
+          <div>
+            <h2>Rolling Time Window &amp; Features (pandas)</h2>
+            <p>Computes latest value, average, standard deviation, change over time (delta), and missing-data rate across a 6-reading window (30s).</p>
+          </div>
+        </div>
+        <span class="code-tag">app/processing.py → compute_window_stats()</span>
+      </div>
+
+      <div class="meta-row">
+        <span class="pill" id="win-size">Window readings: 0 / 6</span>
+        <span class="pill" id="win-missing">Missing rate: 0.0%</span>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Vital Sign</th>
+            <th>Latest</th>
+            <th>Mean</th>
+            <th>Std Dev</th>
+            <th>Delta (Trend)</th>
+          </tr>
+        </thead>
+        <tbody id="window-rows">
+          <tr><td colspan="5" style="color:#64748b;">Waiting for window data...</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <div class="connector" id="conn-4">
+      <div class="connector-line"><div class="connector-packet"></div></div>
+      <div class="connector-label">17-feature vector → Isolation Forest + Safety Rules</div>
+    </div>
+
+    <!-- STEP 5: AI MODEL + SAFETY RULES -->
+    <section class="step-card" id="step-5">
+      <div class="step-header">
+        <div class="step-title-group">
+          <div class="step-num">5</div>
+          <div>
+            <h2>AI Anomaly Model &amp; Safety Rules (scikit-learn)</h2>
+            <p>Isolation Forest scores multivariate patterns while explicit safety thresholds, signal quality, and 2-reading persistence prevent false alarms.</p>
+          </div>
+        </div>
+        <span class="code-tag">app/model.py → EarlyWarningDetector</span>
+      </div>
+
+      <div class="two-col">
+        <div>
+          <div class="meta-row">
+            <span class="pill" id="ai-score-pill">Anomaly score: --</span>
+            <span class="pill" id="ai-flag-pill">Isolation Forest: --</span>
+          </div>
+          <div class="score-meter" aria-label="Anomaly score gauge">
+            <div class="score-fill" id="score-fill"></div>
+          </div>
+          <p class="note-inline">Score &gt; 0.00 indicates an unusual window compared to the normal baseline.</p>
+        </div>
+
+        <div>
+          <div class="meta-row">
+            <span class="pill" id="persist-pill">Consecutive abnormal: 0 / 2</span>
+            <span class="pill" id="rules-pill">Safety rules triggered: 0</span>
+          </div>
+          <p class="note-inline" id="rules-list">Safety limits: SpO2 &lt; 92%, HR &gt; 110, Temp &gt;= 38.0°C, RR &gt; 24.</p>
+        </div>
+      </div>
+
+      <div class="decision-banner normal" id="decision-banner">
+        <strong id="decision-title">Status: Waiting for data</strong>
+        <div id="decision-reason" style="margin-top:4px; font-size:13px;">Send a reading to run the AI model and safety checks.</div>
+      </div>
+    </section>
+
+    <div class="connector" id="conn-5">
+      <div class="connector-line"><div class="connector-packet"></div></div>
+      <div class="connector-label">Structured health record → HL7 FHIR R4 JSON</div>
+    </div>
+
+    <!-- STEP 6: HL7 FHIR R4 -->
+    <section class="step-card" id="step-6">
+      <div class="step-header">
+        <div class="step-title-group">
+          <div class="step-num">6</div>
+          <div>
+            <h2>Interoperability Export (HL7 FHIR R4 + LOINC + UCUM)</h2>
+            <p>Maps the exact same wearable reading into standard FHIR R4 Observation and Device JSON resources ready for EHR integration.</p>
+          </div>
+        </div>
+        <span class="code-tag">app/fhir.py → build_fhir_observations()</span>
+      </div>
+
+      <div class="tabs" id="fhir-tabs">
+        <button class="tab-btn active" data-fhir="spo2">Observation: SpO2 (59408-5)</button>
+        <button class="tab-btn" data-fhir="heart_rate">Observation: Heart Rate (8867-4)</button>
+        <button class="tab-btn" data-fhir="temperature">Observation: Temp (8310-5)</button>
+        <button class="tab-btn" data-fhir="respiratory_rate">Observation: RR (9279-1)</button>
+        <button class="tab-btn" data-fhir="device">Device (wearable-wrist-01)</button>
+      </div>
+
+      <pre class="json-box" id="fhir-json">{ "status": "Waiting for reading to generate FHIR R4 JSON..." }</pre>
+    </section>
+
+    <div class="connector" id="conn-6">
+      <div class="connector-line"><div class="connector-packet"></div></div>
+      <div class="connector-label">Shared SQLite + API → Clinician View</div>
+    </div>
+
+    <!-- STEP 7: STREAMLIT CLINICAL DASHBOARD -->
+    <section class="step-card" id="step-7">
+      <div class="step-header">
+        <div class="step-title-group">
+          <div class="step-num">7</div>
+          <div>
+            <h2>Clinical Monitoring Dashboard (Streamlit + Plotly)</h2>
+            <p>Complements this pipeline walkthrough with multi-signal trend charts, anomaly score history, alert timeline, and FHIR inspection for doctors and nurses.</p>
+          </div>
+        </div>
+        <span class="code-tag">dashboard/streamlit_app.py</span>
+      </div>
+
+      <p style="font-size:14px; margin: 0 0 12px;">
+        Both this interactive demo page and the Streamlit clinical dashboard run in the same monolith and read the exact same SQLite database (<code>data/vitals.db</code>).
+      </p>
+      <a class="btn-link btn-accent" href="http://localhost:8501" target="_blank" rel="noopener">Open Clinical Dashboard (Streamlit on :8501) ↗</a>
+    </section>
+  </main>
+
+  <script>
+    // Fallback for browsers without native CSS scroll-driven animations
+    if (!CSS.supports('animation-timeline', 'scroll()')) {
+      const bar = document.getElementById('scroll-progress');
+      window.addEventListener('scroll', () => {
+        const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+        const pct = scrollable > 0 ? window.scrollY / scrollable : 0;
+        bar.style.transform = `scaleX(${Math.min(1, Math.max(0, pct))})`;
+      }, { passive: true });
+    }
+
+    const state = {
+      streaming: false,
+      timerId: null,
+      activeFhirTab: 'spo2',
+      latestResult: null,
+    };
+
+    const el = (id) => document.getElementById(id);
+
+    function triggerFlowAnimation() {
+      const canvas = el('wrist-canvas');
+      canvas.classList.remove('transmitting');
+      void canvas.offsetWidth;
+      canvas.classList.add('transmitting');
+
+      const connectors = ['conn-1', 'conn-2', 'conn-3', 'conn-4', 'conn-5', 'conn-6'];
+      connectors.forEach((cid, idx) => {
+        const c = el(cid);
+        c.classList.remove('active');
+        setTimeout(() => {
+          void c.offsetWidth;
+          c.classList.add('active');
+        }, idx * 80);
+      });
+
+      ['step-2', 'step-3', 'step-4', 'step-5', 'step-6'].forEach((sid, idx) => {
+        const card = el(sid);
+        setTimeout(() => {
+          card.classList.add('pulse-flash');
+          setTimeout(() => card.classList.remove('pulse-flash'), 450);
+        }, idx * 80);
+      });
+    }
+
+    function fmt(v, digits = 1) {
+      return v === null || v === undefined ? 'MISSING' : Number(v).toFixed(digits);
+    }
+
+    function renderFhirTab() {
+      const res = state.latestResult;
+      if (!res) {
+        el('fhir-json').textContent = '{ "status": "Waiting for reading to generate FHIR R4 JSON..." }';
+        return;
+      }
+      if (state.activeFhirTab === 'device') {
+        el('fhir-json').textContent = JSON.stringify(res.fhir_device, null, 2);
+      } else {
+        const obs = res.fhir_observations[state.activeFhirTab];
+        el('fhir-json').textContent = obs
+          ? JSON.stringify(obs, null, 2)
+          : JSON.stringify({ note: `Field '${state.activeFhirTab}' was missing in this packet; no Observation created.` }, null, 2);
+      }
+    }
+
+    function renderPipeline(result, counts, recentReadings, httpStatus = '201 Created') {
+      state.latestResult = result;
+      const r = result.reading;
+      const w = result.window;
+      const d = result.decision;
+
+      // Stage 1: Wearable
+      el('val-hr').textContent = fmt(r.heart_rate, 1);
+      el('val-spo2').textContent = fmt(r.spo2, 1);
+      el('val-temp').textContent = fmt(r.temperature, 2);
+      el('val-rr').textContent = fmt(r.respiratory_rate, 1);
+      el('svg-hr').textContent = r.heart_rate !== null ? `HR ${Math.round(r.heart_rate)}` : 'HR --';
+      el('svg-status').textContent = httpStatus;
+      el('svg-status').setAttribute('fill', '#4ade80');
+
+      el('box-hr').classList.toggle('alert-val', r.heart_rate !== null && (r.heart_rate > 110 || r.heart_rate < 45));
+      el('box-spo2').classList.toggle('alert-val', r.spo2 !== null && r.spo2 < 92);
+      el('box-temp').classList.toggle('alert-val', r.temperature !== null && (r.temperature >= 38.0 || r.temperature < 35.5));
+      el('box-rr').classList.toggle('alert-val', r.respiratory_rate !== null && (r.respiratory_rate > 24 || r.respiratory_rate < 10));
+
+      el('meta-device').textContent = `Device: ${r.device_id}`;
+      el('meta-battery').textContent = `Battery: ${fmt(r.battery_level, 1)}%`;
+      el('meta-quality').textContent = `Signal Quality: ${fmt(r.signal_quality, 2)}`;
+      el('meta-quality').className = `pill ${r.quality_ok ? 'pill-ok' : 'pill-warn'}`;
+      el('meta-scenario').textContent = `Scenario: ${r.scenario_label}`;
+
+      // Stage 2: FastAPI + Pydantic
+      el('http-badge').textContent = `HTTP: ${httpStatus}`;
+      el('http-badge').className = 'pill pill-ok';
+      el('val-schema-badge').textContent = 'Pydantic schema: VALID';
+      el('val-schema-badge').className = 'pill pill-ok';
+      el('val-quality-badge').textContent = r.quality_ok ? 'Quality gate (>= 0.70): PASS' : 'Quality gate (>= 0.70): LOW QUALITY';
+      el('val-quality-badge').className = `pill ${r.quality_ok ? 'pill-ok' : 'pill-warn'}`;
+
+      const rawPayload = {
+        patient_id: r.patient_id,
+        device_id: r.device_id,
+        timestamp: r.timestamp,
+        heart_rate: r.heart_rate,
+        spo2: r.spo2,
+        temperature: r.temperature,
+        respiratory_rate: r.respiratory_rate,
+        battery_level: r.battery_level,
+        signal_quality: r.signal_quality,
+        scenario_label: r.scenario_label,
+      };
+      el('raw-json').textContent = JSON.stringify(rawPayload, null, 2);
+
+      // Stage 3: SQLite
+      el('db-readings-count').textContent = `Stored readings: ${counts.readings}`;
+      el('db-alerts-count').textContent = `Stored alerts: ${counts.alerts}`;
+      const rows = el('sqlite-rows');
+      rows.replaceChildren();
+      for (const row of recentReadings.slice().reverse()) {
+        const tr = rows.insertRow();
+        for (const value of [`#${row.id}`, row.timestamp.slice(11, 19), fmt(row.heart_rate),
+          fmt(row.spo2), fmt(row.temperature, 2), fmt(row.respiratory_rate),
+          fmt(row.signal_quality, 2), fmt(row.anomaly_score, 3), row.scenario_label]) {
+          tr.insertCell().textContent = value;
+        }
+      }
+
+      // Stage 4: Rolling Window
+      el('win-size').textContent = `Window readings: ${w.readings_in_window} / ${w.window_size}`;
+      el('win-missing').textContent = `Missing rate: ${(w.missing_rate * 100).toFixed(1)}%`;
+      el('win-missing').className = `pill ${w.missing_rate > 0 ? 'pill-warn' : 'pill-ok'}`;
+
+      const labels = [
+        ['heart_rate', 'Heart Rate (bpm)'],
+        ['spo2', 'SpO2 (%)'],
+        ['temperature', 'Temperature (°C)'],
+        ['respiratory_rate', 'Resp. Rate (rpm)'],
+      ];
+      el('window-rows').innerHTML = labels.map(([k, label]) => `
+        <tr>
+          <td><strong>${label}</strong></td>
+          <td>${Number(w.features[`${k}_latest`]).toFixed(2)}</td>
+          <td>${Number(w.features[`${k}_mean`]).toFixed(2)}</td>
+          <td>${Number(w.features[`${k}_std`]).toFixed(2)}</td>
+          <td>${Number(w.features[`${k}_delta`]) >= 0 ? '+' : ''}${Number(w.features[`${k}_delta`]).toFixed(2)}</td>
+        </tr>
+      `).join('');
+
+      // Stage 5: AI + Rules
+      el('ai-score-pill').textContent = `Anomaly score: ${d.anomaly_score.toFixed(3)}`;
+      el('ai-flag-pill').textContent = `Isolation Forest: ${d.model_flagged ? 'ANOMALY' : 'NORMAL'}`;
+      el('ai-flag-pill').className = `pill ${d.model_flagged ? 'pill-danger' : 'pill-ok'}`;
+
+      // Map score [-0.25 .. +0.25] to [5% .. 100%]
+      const pct = Math.max(5, Math.min(100, ((d.anomaly_score + 0.25) / 0.50) * 100));
+      const fill = el('score-fill');
+      fill.style.width = `${pct}%`;
+      fill.style.background = d.model_flagged ? '#dc2626' : (d.anomaly_score > -0.05 ? '#d97706' : '#16a34a');
+
+      el('persist-pill').textContent = `Consecutive abnormal: ${d.consecutive_abnormal} / 2`;
+      el('rules-pill').textContent = `Safety rules triggered: ${d.safety_triggers.length}`;
+      el('rules-pill').className = `pill ${d.safety_triggers.length > 0 ? 'pill-danger' : 'pill-ok'}`;
+      el('rules-list').textContent = d.safety_triggers.length > 0
+        ? `Triggered: ${d.safety_triggers.join(' | ')}`
+        : 'All individual vital signs are inside safety limits.';
+
+      const banner = el('decision-banner');
+      banner.className = `decision-banner ${d.severity}`;
+      const titles = {
+        normal: 'NORMAL — No Alert',
+        watch: 'WATCH — 1st Abnormal Reading (Waiting for Persistence Confirmation)',
+        suppressed: 'SUPPRESSED — Low Signal Quality (False Alarm Prevented)',
+        medium: 'ALERT (MEDIUM) — Clinical Review Recommended',
+        high: 'ALERT (HIGH) — Prompt Clinical Review Recommended',
+      };
+      el('decision-title').textContent = titles[d.severity] || d.severity.toUpperCase();
+      el('decision-reason').textContent = d.reason;
+
+      // Stage 6: FHIR
+      renderFhirTab();
+
+      // Top status badge
+      el('live-status').textContent = `Last packet #${r.id} (${r.scenario_label}) — ${d.alert_triggered ? 'ALERT RAISED' : d.severity.toUpperCase()}`;
+      el('live-status').className = `pill ${d.alert_triggered ? 'pill-danger' : 'pill-ok'}`;
+    }
+
+    async function sendSimulatedReading(overrideScenario = null) {
+      const scenario = overrideScenario || el('scenario-select').value;
+      if (overrideScenario) el('scenario-select').value = overrideScenario;
+
+      triggerFlowAnimation();
+      const res = await fetch(`/api/simulate/step?scenario=${encodeURIComponent(scenario)}`, {
+        method: 'POST',
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        stopStream();
+        el('live-status').textContent = `No reading received (HTTP ${res.status}).`;
+        return;
+      }
+      renderPipeline(data.result, data.counts, data.recent_readings, `${res.status} ${res.statusText}`);
+    }
+
+    async function sendInvalidPayload() {
+      triggerFlowAnimation();
+      const badPayload = {
+        patient_id: 'patient-sim-001',
+        device_id: 'wearable-wrist-01',
+        heart_rate: 420,
+        spo2: 135,
+        temperature: 52.0,
+        respiratory_rate: 120,
+        signal_quality: 0.95,
+      };
+      const res = await fetch('/api/readings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(badPayload),
+      });
+      const data = await res.json();
+      el('svg-status').textContent = '422 REJECTED';
+      el('svg-status').setAttribute('fill', '#f87171');
+      el('http-badge').textContent = `HTTP: ${res.status} Unprocessable Entity`;
+      el('http-badge').className = 'pill pill-danger';
+      el('val-schema-badge').textContent = 'Pydantic schema: REJECTED';
+      el('val-schema-badge').className = 'pill pill-danger';
+      el('raw-json').textContent = JSON.stringify({ sent_payload: badPayload, pydantic_errors: data.detail }, null, 2);
+      el('live-status').textContent = 'Invalid reading rejected by Pydantic (HTTP 422) — NOT saved to SQLite';
+      el('live-status').className = 'pill pill-warn';
+      el('step-2').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    async function resetDemo() {
+      if (!confirm('Delete all saved demo readings and alerts?')) return;
+      stopStream();
+      const response = await fetch('/api/reset', { method: 'POST' });
+      if (!response.ok) {
+        el('live-status').textContent = 'Reset failed. Check the API.';
+        return;
+      }
+      location.reload();
+    }
+
+    function stopStream() {
+      state.streaming = false;
+      if (state.timerId) clearInterval(state.timerId);
+      state.timerId = null;
+      el('btn-stream').textContent = 'Start Auto-Stream';
+      el('btn-stream').classList.remove('btn-active');
+    }
+
+    function toggleStream() {
+      if (state.streaming) {
+        stopStream();
+      } else {
+        state.streaming = true;
+        el('btn-stream').textContent = 'Stop Auto-Stream';
+        el('btn-stream').classList.add('btn-active');
+        sendSimulatedReading();
+        state.timerId = setInterval(() => sendSimulatedReading(), 5000);
+      }
+    }
+
+    // Event wiring
+    el('btn-send').addEventListener('click', () => sendSimulatedReading());
+    el('btn-stream').addEventListener('click', toggleStream);
+    el('btn-invalid').addEventListener('click', sendInvalidPayload);
+    el('btn-reset').addEventListener('click', resetDemo);
+
+    document.querySelectorAll('[data-scenario]').forEach((btn) => {
+      btn.addEventListener('click', () => sendSimulatedReading(btn.dataset.scenario));
+    });
+
+    document.querySelectorAll('#fhir-tabs .tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#fhir-tabs .tab-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.activeFhirTab = btn.dataset.fhir;
+        renderFhirTab();
+      });
+    });
+
+    // Load initial state on page open
+    (async () => {
+      const res = await fetch('/api/pipeline/state');
+      const data = await res.json();
+      el('db-path-pill').textContent = `DB: ${data.db_path.split('/').slice(-2).join('/')}`;
+      if (data.latest) {
+        renderPipeline(data.latest, data.counts, data.recent_readings, '200 Loaded');
+      } else {
+        el('db-readings-count').textContent = `Stored readings: ${data.counts.readings}`;
+        el('db-alerts-count').textContent = `Stored alerts: ${data.counts.alerts}`;
+      }
+    })();
+  </script>
+</body>
+</html>
