@@ -1,0 +1,26 @@
+services:
+  api:
+    build: .
+    container_name: vitals-api-demo
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - VITAL_DB_PATH=/app/data/vitals.db
+
+  dashboard:
+    build: .
+    container_name: vitals-dashboard
+    command: streamlit run dashboard/streamlit_app.py --server.port 8501 --server.address 0.0.0.0
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - VITAL_DB_PATH=/app/data/vitals.db
+      - API_BASE_URL=http://api:8000
+      - DEMO_PUBLIC_URL=http://localhost:8000
+    depends_on:
+      - api
