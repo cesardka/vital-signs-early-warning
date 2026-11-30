@@ -1,0 +1,201 @@
+{
+  "seeds": [
+    201,
+    202,
+    203,
+    204,
+    205
+  ],
+  "readings_per_seed": 210,
+  "total_readings": 1050,
+  "sampling_interval_sec": 5,
+  "window_size": 6,
+  "min_signal_quality": 0.7,
+  "persistence_required": 2,
+  "results": {
+    "hybrid_ungated": {
+      "reading_level": {
+        "tp": 180,
+        "fp": 161,
+        "fn": 0,
+        "tn": 709,
+        "precision": 0.5279,
+        "recall": 1.0,
+        "f1": 0.691,
+        "false_alert_rate": 0.1851
+      },
+      "false_alerts_breakdown": {
+        "normal_fp": 108,
+        "normal_total": 770,
+        "bad_signal_fp": 50,
+        "bad_signal_total": 50,
+        "missing_fp": 3,
+        "missing_total": 50
+      },
+      "event_level": {
+        "events_detected": 15,
+        "events_total": 15,
+        "event_recall": 1.0,
+        "mean_detection_time_sec": 5.0,
+        "by_scenario": {
+          "fever": {
+            "detected": 5,
+            "total": 5,
+            "event_recall": 1.0,
+            "mean_detection_sec": 5.0
+          },
+          "low_spo2_tachycardia": {
+            "detected": 5,
+            "total": 5,
+            "event_recall": 1.0,
+            "mean_detection_sec": 5.0
+          },
+          "subtle_drift": {
+            "detected": 5,
+            "total": 5,
+            "event_recall": 1.0,
+            "mean_detection_sec": 5.0
+          }
+        }
+      }
+    },
+    "rules_only": {
+      "reading_level": {
+        "tp": 104,
+        "fp": 0,
+        "fn": 76,
+        "tn": 870,
+        "precision": 1.0,
+        "recall": 0.5778,
+        "f1": 0.7324,
+        "false_alert_rate": 0.0
+      },
+      "false_alerts_breakdown": {
+        "normal_fp": 0,
+        "normal_total": 770,
+        "bad_signal_fp": 0,
+        "bad_signal_total": 50,
+        "missing_fp": 0,
+        "missing_total": 50
+      },
+      "event_level": {
+        "events_detected": 10,
+        "events_total": 15,
+        "event_recall": 0.6667,
+        "mean_detection_time_sec": 13.0,
+        "by_scenario": {
+          "fever": {
+            "detected": 5,
+            "total": 5,
+            "event_recall": 1.0,
+            "mean_detection_sec": 11.0
+          },
+          "low_spo2_tachycardia": {
+            "detected": 5,
+            "total": 5,
+            "event_recall": 1.0,
+            "mean_detection_sec": 15.0
+          },
+          "subtle_drift": {
+            "detected": 0,
+            "total": 5,
+            "event_recall": 0.0,
+            "mean_detection_sec": null
+          }
+        }
+      }
+    },
+    "iforest_only": {
+      "reading_level": {
+        "tp": 165,
+        "fp": 76,
+        "fn": 15,
+        "tn": 794,
+        "precision": 0.6846,
+        "recall": 0.9167,
+        "f1": 0.7838,
+        "false_alert_rate": 0.0874
+      },
+      "false_alerts_breakdown": {
+        "normal_fp": 75,
+        "normal_total": 770,
+        "bad_signal_fp": 0,
+        "bad_signal_total": 50,
+        "missing_fp": 1,
+        "missing_total": 50
+      },
+      "event_level": {
+        "events_detected": 15,
+        "events_total": 15,
+        "event_recall": 1.0,
+        "mean_detection_time_sec": 10.0,
+        "by_scenario": {
+          "fever": {
+            "detected": 5,
+            "total": 5,
+            "event_recall": 1.0,
+            "mean_detection_sec": 10.0
+          },
+          "low_spo2_tachycardia": {
+            "detected": 5,
+            "total": 5,
+            "event_recall": 1.0,
+            "mean_detection_sec": 10.0
+          },
+          "subtle_drift": {
+            "detected": 5,
+            "total": 5,
+            "event_recall": 1.0,
+            "mean_detection_sec": 10.0
+          }
+        }
+      }
+    },
+    "hybrid_gated": {
+      "reading_level": {
+        "tp": 165,
+        "fp": 76,
+        "fn": 15,
+        "tn": 794,
+        "precision": 0.6846,
+        "recall": 0.9167,
+        "f1": 0.7838,
+        "false_alert_rate": 0.0874
+      },
+      "false_alerts_breakdown": {
+        "normal_fp": 75,
+        "normal_total": 770,
+        "bad_signal_fp": 0,
+        "bad_signal_total": 50,
+        "missing_fp": 1,
+        "missing_total": 50
+      },
+      "event_level": {
+        "events_detected": 15,
+        "events_total": 15,
+        "event_recall": 1.0,
+        "mean_detection_time_sec": 10.0,
+        "by_scenario": {
+          "fever": {
+            "detected": 5,
+            "total": 5,
+            "event_recall": 1.0,
+            "mean_detection_sec": 10.0
+          },
+          "low_spo2_tachycardia": {
+            "detected": 5,
+            "total": 5,
+            "event_recall": 1.0,
+            "mean_detection_sec": 10.0
+          },
+          "subtle_drift": {
+            "detected": 5,
+            "total": 5,
+            "event_recall": 1.0,
+            "mean_detection_sec": 10.0
+          }
+        }
+      }
+    }
+  }
+}
